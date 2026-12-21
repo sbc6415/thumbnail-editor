@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>개인 썸네일 편집기</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f2f1eb;color:#192a30;font-family:system-ui,sans-serif}main{width:min(100%,400px);background:white;border:1px solid #d8ded8;border-radius:18px;padding:28px}h1{font-size:26px;margin:0 0 16px}p{line-height:1.5}label{display:block;font-weight:700;margin:24px 0 8px}input,button{width:100%;font:inherit;border-radius:8px;min-height:48px;padding:10px 12px}input{border:1px solid #a9b5b0}button{margin-top:12px;border:0;background:#174e3f;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#status{font-size:14px;color:#465752;min-height:24px;margin-bottom:0}
-</style></head><body><main><h1>개인 썸네일 편집기</h1><p>접속키를 입력하면 편집기가 열립니다.</p><form id="unlock"><label for="password">접속키</label><input id="password" type="password" autocomplete="current-password" required><button id="open">편집기 열기</button><p id="status" role="status"></p></form></main>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f2f1eb;color:#192a30;font-family:system-ui,sans-serif}main{width:min(100%,400px);background:white;border:1px solid #d8ded8;border-radius:18px;padding:28px}h1{font-size:26px;margin:0 0 16px}p{line-height:1.5}label{display:block;font-weight:700;margin:24px 0 8px}input,button{width:100%;font:inherit;border-radius:8px;min-height:48px;padding:10px 12px}input{border:1px solid #a9b5b0}button{margin-top:12px;border:0;background:#174e3f;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#status{font-size:14px;color:#465752;min-height:24px;margin-bottom:0}a{color:#174e3f}
+</style></head><body><main><h1>개인 썸네일 편집기</h1><p>접속키를 입력하면 편집기가 열립니다.</p><form id="unlock"><label for="password">접속키</label><input id="password" type="password" autocomplete="current-password" required><button id="open">편집기 열기</button><p id="status" role="status"></p></form><a href="./key-change.html">접속키 변경</a></main>
 <script>
 const form = document.getElementById('unlock');
 const input = document.getElementById('password');
@@ -14,7 +14,7 @@ form.addEventListener('submit', async event => {
   status.textContent = '편집기를 여는 중입니다…';
   try {
     const password = input.value.trim();
-    const response = await fetch('./editor.bin');
+    const response = await fetch('./editor.bin', { cache: 'no-store' });
     if (!response.ok) throw new Error('download');
     const data = new Uint8Array(await response.arrayBuffer());
     const secret = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);

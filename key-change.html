@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>접속키 변경</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; background: #f2f1eb; color: #192a30; font-family: system-ui, sans-serif; }
+    main { max-width: 480px; margin: 24px auto; padding: 28px; background: white; border-radius: 18px; border: 1px solid #d8ded8; }
+    h1 { font-size: 26px; margin-top: 16px; }
+    p, li { line-height: 1.6; }
+    label { display: block; font-weight: 700; margin: 18px 0 8px; }
+    input, button { width: 100%; font: inherit; min-height: 48px; border-radius: 8px; padding: 10px 12px; }
+    input { border: 1px solid #a9b5b0; }
+    button { margin-top: 20px; border: 0; background: #174e3f; color: white; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    a { color: #174e3f; }
+    #status { font-size: 14px; color: #465752; }
+    #next { border-top: 1px solid #d8ded8; margin-top: 20px; padding-top: 14px; }
+    .upload { display: block; text-align: center; padding: 12px; background: #174e3f; color: white; border-radius: 8px; text-decoration: none; font-weight: 700; }
+    small { display: block; margin-top: 8px; color: #465752; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="./">← 편집기로 돌아가기</a>
+    <h1>접속키 변경</h1>
+    <p>새 접속키로 암호화한 파일을 만들고 GitHub에 올리면 기존 주소에서 새 접속키를 사용할 수 있습니다.</p>
+    <form id="change">
+      <label for="current">현재 접속키</label>
+      <input id="current" type="password" autocomplete="current-password" required>
+      <label for="new-key">새 접속키</label>
+      <input id="new-key" type="password" autocomplete="new-password" minlength="16" required>
+      <small>16자 이상. 기억하기 쉬운 여러 단어와 숫자를 조합해 주세요.</small>
+      <label for="confirm">새 접속키 다시 입력</label>
+      <input id="confirm" type="password" autocomplete="new-password" minlength="16" required>
+      <button id="create">새 암호화 파일 만들기</button>
+      <p id="status" role="status"></p>
+    </form>
+    <section id="next" hidden>
+      <h2>새 접속키 적용하기</h2>
+      <ol>
+        <li>다운로드한 파일의 이름이 <strong>editor.bin</strong>인지 확인합니다.</li>
+        <li>아래 GitHub 업로드 화면에서 해당 파일을 선택합니다.</li>
+        <li>Commit changes를 눌러 main 브랜치에 저장합니다.</li>
+        <li>배포가 끝나면 기존 주소에서 새 접속키로 열어 봅니다.</li>
+      </ol>
+      <a class="upload" href="https://github.com/sbc6415/thumbnail-editor/upload/main" target="_blank" rel="noopener">GitHub 업로드 열기</a>
+      <p>이전 암호화 파일은 공개 저장소의 기록에 남으므로 이전 접속키도 비공개로 보관해 주세요.</p>
+    </section>
+  </main>
+  <script type="module">
+    const form = document.querySelector('#change');
+    const current = document.querySelector('#current');
+    const nextKey = document.querySelector('#new-key');
+    const confirm = document.querySelector('#confirm');
+    const button = document.querySelector('#create');
+    const status = document.querySelector('#status');
+    const next = document.querySelector('#next');
+
+    async function deriveKey(password, salt, usage) {
+      const secret = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, secret, { name: 'AES-GCM', length: 256 }, false, [usage]);
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      next.hidden = true;
+      const oldPassword = current.value.trim();
+      const newPassword = nextKey.value.trim();
+      if (newPassword.length < 16 || newPassword !== confirm.value.trim() || newPassword === oldPassword) {
+        status.textContent = '현재 키와 다른 16자 이상의 새 접속키를 두 칸에 똑같이 입력해 주세요.';
+        return;
+      }
+      button.disabled = true;
+      status.textContent = '현재 접속키를 확인하고 새 파일을 만드는 중입니다…';
+      try {
+        const response = await fetch('./editor.bin', { cache: 'no-store' });
+        if (!response.ok) throw new Error('download');
+        const data = new Uint8Array(await response.arrayBuffer());
+        const oldKey = await deriveKey(oldPassword, data.slice(0, 16), 'decrypt');
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, oldKey, data.slice(28));
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const newKey = await deriveKey(newPassword, salt, 'encrypt');
+        const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, newKey, plain);
+        const url = URL.createObjectURL(new Blob([salt, iv, encrypted], { type: 'application/octet-stream' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'editor.bin';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        form.reset();
+        next.hidden = false;
+        status.textContent = '새 암호화 파일을 다운로드했습니다. GitHub에 올리면 변경이 적용됩니다.';
+      } catch (error) {
+        status.textContent = error.name === 'OperationError' ? '현재 접속키가 맞지 않습니다.' : '파일을 만들 수 없습니다. 인터넷 연결을 확인해 주세요.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
