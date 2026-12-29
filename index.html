@@ -21,7 +21,9 @@ form.addEventListener('submit', async event => {
     const key = await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:600000,hash:'SHA-256'},secret,{name:'AES-GCM',length:256},false,['decrypt']);
     const plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28));
     input.value = '';
-    const html = new TextDecoder().decode(plain);
+    const head = new Uint8Array(plain, 0, 2);
+    const packed = head[0] === 0x1f && head[1] === 0x8b;
+    const html = await new Response(packed ? new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip')) : plain).text();
     document.open();
     document.write(html);
     document.close();
